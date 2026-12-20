@@ -68,6 +68,16 @@ const hostOf = url => {
   }
 };
 
+/* Open a link in a new tab. In the extension use the tabs API so the home tab
+   never navigates away; on a plain page fall back to window.open. */
+const openTab = url => {
+  if (typeof chrome !== 'undefined' && chrome.tabs?.create) {
+    chrome.tabs.create({ url });
+    return;
+  }
+  window.open(url, '_blank', 'noopener,noreferrer');
+};
+
 /* Selected ids -> shortcut objects (presets first, then custom ones). */
 const resolveShortcuts = settings =>
   settings.shortcuts
@@ -87,6 +97,7 @@ const loadSettings = () => {
     font: null,
     fontName: '',
     background: null,
+    title: '',
     shortcuts: DEFAULT_SHORTCUTS,
     custom: []
   };
@@ -108,6 +119,7 @@ const loadSettings = () => {
       font: typeof saved.font === 'string' ? saved.font : null,
       fontName: typeof saved.fontName === 'string' ? saved.fontName : '',
       background: typeof saved.background === 'string' ? saved.background : null,
+      title: typeof saved.title === 'string' ? saved.title : '',
       shortcuts,
       custom
     };
@@ -315,7 +327,7 @@ function SearchBox({ box, onListHeight }) {
     setActive(-1);
     inputRef.current?.blur();
     const target = isUrl ? `https://${text}` : `https://www.google.com/search?q=${encodeURIComponent(text)}`;
-    window.open(target, '_blank', 'noopener,noreferrer');
+    openTab(target);
   };
 
   const submit = event => {
@@ -469,6 +481,12 @@ function Shortcuts({ box, items, shape, hidden }) {
             target="_blank"
             rel="noopener noreferrer"
             title={item.name}
+            onClick={event => {
+              /* A plain click opens a new tab and keeps this home tab as it is. */
+              if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+              event.preventDefault();
+              openTab(item.url);
+            }}
           >
             <GlassSurface
               width={52}
@@ -726,6 +744,19 @@ function SettingsPanel({ settings, onChange, onClose, warning }) {
           type="file"
           accept=".ttf,.otf,.woff,.woff2,font/*"
           onChange={pickFont}
+        />
+      </section>
+
+      <section className="settings__group">
+        <h2>Tab title</h2>
+        <input
+          className="settings__input"
+          type="text"
+          value={settings.title}
+          onChange={event => apply({ title: event.target.value })}
+          placeholder="Home"
+          aria-label="Tab title"
+          maxLength={30}
         />
       </section>
 
@@ -997,6 +1028,11 @@ function App() {
       }
       return next;
     });
+
+  /* Tab title: the setting, or "Home" when it is empty. */
+  useEffect(() => {
+    document.title = settings.title.trim() || 'Home';
+  }, [settings.title]);
 
   /* Load the imported font into the page when it changes. */
   useEffect(() => {
