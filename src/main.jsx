@@ -9,6 +9,140 @@ const MIN_H = 60;
 const MAX_W = 760;
 const MAX_H = 460;
 const KEY = 'glass.widgets.v1';
+const SETTINGS_KEY = 'glass.settings.v1';
+const SHAPES = [
+  { id: 'pill', label: 'Pill' },
+  { id: 'rounded', label: 'Rounded' },
+  { id: 'square', label: 'Square' },
+  { id: 'circle', label: 'Circle' }
+];
+const FONT_STACK =
+  '-apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI Variable Display", "Segoe UI", Inter, Roboto, sans-serif';
+const DEFAULT_BACKGROUND =
+  'https://images.unsplash.com/photo-1517685352821-92cf88aee5a5?auto=format&fit=crop&w=2000&q=80';
+const RECENT_KEY = 'glass.recent.v1';
+const MAX_RECENT = 8;
+const SUGGEST_URL = 'https://suggestqueries.google.com/complete/search?client=chrome&q=';
+/* Fixed sizes for the suggestion list, so the glass box can grow to fit it. */
+const LIST_LABEL_H = 24;
+const LIST_ROW_H = 34;
+const LIST_PAD = 6;
+const LIST_MAX_H = 320;
+const SHORTCUTS = [
+  { id: 'youtube', name: 'YouTube', url: 'https://www.youtube.com', domain: 'youtube.com' },
+  { id: 'gmail', name: 'Gmail', url: 'https://mail.google.com', domain: 'mail.google.com' },
+  { id: 'drive', name: 'Drive', url: 'https://drive.google.com', domain: 'drive.google.com' },
+  { id: 'maps', name: 'Maps', url: 'https://www.google.com/maps', domain: 'maps.google.com' },
+  { id: 'github', name: 'GitHub', url: 'https://github.com', domain: 'github.com' },
+  { id: 'x', name: 'X', url: 'https://x.com', domain: 'x.com' },
+  { id: 'instagram', name: 'Instagram', url: 'https://www.instagram.com', domain: 'instagram.com' },
+  { id: 'reddit', name: 'Reddit', url: 'https://www.reddit.com', domain: 'reddit.com' },
+  { id: 'wikipedia', name: 'Wikipedia', url: 'https://www.wikipedia.org', domain: 'wikipedia.org' },
+  { id: 'whatsapp', name: 'WhatsApp', url: 'https://web.whatsapp.com', domain: 'whatsapp.com' },
+  { id: 'chatgpt', name: 'ChatGPT', url: 'https://chatgpt.com', domain: 'chatgpt.com' },
+  { id: 'linkedin', name: 'LinkedIn', url: 'https://www.linkedin.com', domain: 'linkedin.com' },
+  { id: 'spotify', name: 'Spotify', url: 'https://open.spotify.com', domain: 'spotify.com' },
+  { id: 'netflix', name: 'Netflix', url: 'https://www.netflix.com', domain: 'netflix.com' }
+];
+const DEFAULT_SHORTCUTS = ['youtube', 'gmail', 'github', 'maps'];
+
+/* Accept "example.com" or a full link, and keep only web addresses. */
+const normalizeUrl = value => {
+  const text = String(value || '').trim();
+  if (!text) return null;
+  const withProtocol = /^[a-z][a-z0-9+.-]*:\/\//i.test(text) ? text : `https://${text}`;
+  try {
+    const url = new URL(withProtocol);
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
+    return url.href;
+  } catch {
+    return null;
+  }
+};
+
+const hostOf = url => {
+  try {
+    return new URL(url).hostname;
+  } catch {
+    return '';
+  }
+};
+
+/* Selected ids -> shortcut objects (presets first, then custom ones). */
+const resolveShortcuts = settings =>
+  settings.shortcuts
+    .map(id => SHORTCUTS.find(shortcut => shortcut.id === id) || settings.custom.find(item => item.id === id))
+    .filter(Boolean);
+
+const radiusFor = (shape, box) => {
+  if (shape === 'square') return 6;
+  if (shape === 'rounded') return 22;
+  if (shape === 'circle') return Math.min(box.w, box.h) / 2;
+  return Math.min(38, Math.round(box.h / 2));
+};
+
+const loadSettings = () => {
+  const fallback = {
+    shape: 'pill',
+    font: null,
+    fontName: '',
+    background: null,
+    shortcuts: DEFAULT_SHORTCUTS,
+    custom: []
+  };
+  try {
+    const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || 'null');
+    if (!saved || typeof saved !== 'object') return fallback;
+    const custom = Array.isArray(saved.custom)
+      ? saved.custom
+          .filter(item => item && typeof item.id === 'string' && typeof item.name === 'string' && typeof item.url === 'string')
+          .map(item => ({ id: item.id, name: item.name, url: item.url }))
+      : [];
+    const shortcuts = Array.isArray(saved.shortcuts)
+      ? saved.shortcuts.filter(
+          id => SHORTCUTS.some(shortcut => shortcut.id === id) || custom.some(item => item.id === id)
+        )
+      : DEFAULT_SHORTCUTS;
+    return {
+      shape: SHAPES.some(shape => shape.id === saved.shape) ? saved.shape : 'pill',
+      font: typeof saved.font === 'string' ? saved.font : null,
+      fontName: typeof saved.fontName === 'string' ? saved.fontName : '',
+      background: typeof saved.background === 'string' ? saved.background : null,
+      shortcuts,
+      custom
+    };
+  } catch {
+    return fallback;
+  }
+};
+
+const readFile = file =>
+  new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(file);
+  });
+
+/* Shrink big photos before saving so the background fits in localStorage. */
+const imageToDataUrl = file =>
+  readFile(file).then(
+    src =>
+      new Promise((resolve, reject) => {
+        const image = new Image();
+        image.onload = () => {
+          const maxSide = 1920;
+          const scale = Math.min(1, maxSide / Math.max(image.naturalWidth, image.naturalHeight));
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+          canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+          canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+          resolve(canvas.toDataURL('image/jpeg', 0.85));
+        };
+        image.onerror = () => reject(new Error('Not an image'));
+        image.src = src;
+      })
+  );
 
 const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
 
@@ -87,8 +221,29 @@ function Clock() {
 
 const looksLikeUrl = value => /^[\w-]+(\.[\w-]+)+([/?#].*)?$/.test(value.trim());
 
-function SearchBox() {
+const loadRecent = () => {
+  try {
+    const saved = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]');
+    return Array.isArray(saved) ? saved.filter(item => typeof item === 'string').slice(0, MAX_RECENT) : [];
+  } catch {
+    return [];
+  }
+};
+
+const saveRecent = list => {
+  try {
+    localStorage.setItem(RECENT_KEY, JSON.stringify(list));
+  } catch {
+    /* storage may be unavailable */
+  }
+};
+
+function SearchBox({ box, onListHeight }) {
   const [query, setQuery] = useState('');
+  const [open, setOpen] = useState(false);
+  const [recent, setRecent] = useState(loadRecent);
+  const [remote, setRemote] = useState([]);
+  const [active, setActive] = useState(-1);
   const inputRef = useRef(null);
 
   /* "/" focuses the field, like every other search bar. */
@@ -100,52 +255,256 @@ function SearchBox() {
         event.preventDefault();
         inputRef.current?.focus();
       }
-      if (event.key === 'Escape') inputRef.current?.blur();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  const submit = event => {
-    event.preventDefault();
-    const value = query.trim();
-    if (!value) return;
-    const target = looksLikeUrl(value)
-      ? `https://${value}`
-      : `https://www.google.com/search?q=${encodeURIComponent(value)}`;
+  /* Ask Google for live suggestions while typing. */
+  const trimmed = query.trim();
+  useEffect(() => {
+    if (!trimmed) {
+      setRemote([]);
+      return undefined;
+    }
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => {
+      fetch(`${SUGGEST_URL}${encodeURIComponent(trimmed)}`, { signal: controller.signal })
+        .then(response => (response.ok ? response.json() : null))
+        .then(data => {
+          if (!data || !Array.isArray(data[1])) return;
+          setRemote(data[1].filter(item => typeof item === 'string').slice(0, 7));
+        })
+        .catch(() => {
+          if (!controller.signal.aborted) setRemote([]);
+        });
+    }, 140);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [trimmed]);
+
+  const items = trimmed
+    ? remote.length
+      ? remote.map(value => ({ value, kind: 'suggest' }))
+      : recent
+          .filter(value => value.toLowerCase().includes(trimmed.toLowerCase()))
+          .map(value => ({ value, kind: 'recent' }))
+    : recent.map(value => ({ value, kind: 'recent' }));
+
+  const remember = value => {
+    const next = [value, ...recent.filter(item => item.toLowerCase() !== value.toLowerCase())].slice(0, MAX_RECENT);
+    setRecent(next);
+    saveRecent(next);
+  };
+
+  const forget = value => {
+    const next = recent.filter(item => item !== value);
+    setRecent(next);
+    saveRecent(next);
+  };
+
+  const run = value => {
+    const text = String(value || '').trim();
+    if (!text) return;
+    const isUrl = looksLikeUrl(text);
+    if (!isUrl) remember(text);
+    setQuery(text);
+    setOpen(false);
+    setActive(-1);
+    inputRef.current?.blur();
+    const target = isUrl ? `https://${text}` : `https://www.google.com/search?q=${encodeURIComponent(text)}`;
     window.open(target, '_blank', 'noopener,noreferrer');
   };
 
+  const submit = event => {
+    event.preventDefault();
+    const chosen = active >= 0 && items[active] ? items[active].value : query;
+    run(chosen);
+  };
+
+  const onKeyDown = event => {
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      setOpen(true);
+      setActive(index => Math.min(index + 1, items.length - 1));
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      setActive(index => Math.max(index - 1, -1));
+    } else if (event.key === 'Escape') {
+      if (open) {
+        event.preventDefault();
+        event.stopPropagation();
+        setOpen(false);
+        setActive(-1);
+      } else {
+        inputRef.current?.blur();
+      }
+    }
+  };
+
+  const showList = open && items.length > 0;
+  /* The glass box grows by this much to hold the list, but never off-screen. */
+  const room = Math.max(LIST_LABEL_H + LIST_ROW_H * 2 + LIST_PAD, window.innerHeight - box.y - box.h - MARGIN - 4);
+  const listHeight = showList
+    ? Math.min(LIST_LABEL_H + items.length * LIST_ROW_H + LIST_PAD, LIST_MAX_H, room)
+    : 0;
+
+  useEffect(() => {
+    onListHeight(listHeight);
+  }, [listHeight, onListHeight]);
+
+  useEffect(() => () => onListHeight(0), [onListHeight]);
+
   return (
     <form className="search" onSubmit={submit} role="search">
-      <svg className="search__icon" viewBox="0 0 24 24" aria-hidden="true">
-        <circle cx="11" cy="11" r="7.5" />
-        <line x1="21" y1="21" x2="16.65" y2="16.65" />
-      </svg>
-      <input
-        ref={inputRef}
-        className="search__input"
-        type="search"
-        value={query}
-        onChange={event => setQuery(event.target.value)}
-        placeholder="Search the web"
-        aria-label="Search the web"
-        autoComplete="off"
-        spellCheck="false"
-      />
-      <button className="search__go" type="submit" aria-label="Search">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <line x1="4" y1="12" x2="19" y2="12" />
-          <polyline points="12 5 19 12 12 19" />
+      <div className="search__row">
+        <svg className="search__icon" viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="11" cy="11" r="7.5" />
+          <line x1="21" y1="21" x2="16.65" y2="16.65" />
         </svg>
-      </button>
+        <input
+          ref={inputRef}
+          className="search__input"
+          type="search"
+          value={query}
+          onChange={event => {
+            setQuery(event.target.value);
+            setActive(-1);
+            setOpen(true);
+          }}
+          onFocus={() => setOpen(true)}
+          onBlur={() => {
+            setOpen(false);
+            setActive(-1);
+          }}
+          onKeyDown={onKeyDown}
+          placeholder="Search the web"
+          aria-label="Search the web"
+          autoComplete="off"
+          spellCheck="false"
+        />
+        <button className="search__go" type="submit" aria-label="Search">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <line x1="4" y1="12" x2="19" y2="12" />
+            <polyline points="12 5 19 12 12 19" />
+          </svg>
+        </button>
+      </div>
+
+      {showList && (
+        <div
+          className="suggest"
+          role="listbox"
+          aria-label={trimmed ? 'Search suggestions' : 'Recent searches'}
+          style={{ height: `${listHeight}px` }}
+        >
+          <div className="suggest__label">{trimmed ? 'Suggestions' : 'Recent searches'}</div>
+          {items.map((item, index) => (
+            <div
+              key={`${item.kind}-${item.value}`}
+              className={`suggest__item${index === active ? ' on' : ''}`}
+              role="option"
+              aria-selected={index === active}
+              onMouseDown={event => event.preventDefault()}
+              onMouseEnter={() => setActive(index)}
+              onClick={() => run(item.value)}
+            >
+              <svg className="suggest__icon" viewBox="0 0 24 24" aria-hidden="true">
+                {item.kind === 'recent' ? (
+                  <>
+                    <circle cx="12" cy="12" r="9" />
+                    <polyline points="12 7 12 12 15.5 14" />
+                  </>
+                ) : (
+                  <>
+                    <circle cx="11" cy="11" r="7.5" />
+                    <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                  </>
+                )}
+              </svg>
+              <span className="suggest__text">{item.value}</span>
+              {item.kind === 'recent' && (
+                <button
+                  className="suggest__remove"
+                  type="button"
+                  aria-label={`Remove ${item.value} from recent searches`}
+                  onMouseDown={event => event.preventDefault()}
+                  onClick={event => {
+                    event.stopPropagation();
+                    forget(item.value);
+                  }}
+                >
+                  ×
+                </button>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
     </form>
+  );
+}
+
+/* ------------------------------------------------------------ shortcuts -- */
+
+function Shortcuts({ box, items, shape, hidden }) {
+  if (!items.length) return null;
+  const top = Math.min(box.y + box.h + 18, Math.max(MARGIN, window.innerHeight - 84));
+  const radius = Math.min(radiusFor(shape, { w: 52, h: 52 }), 26);
+  return (
+    <div
+      className={`shortcuts${hidden ? ' shortcuts--hidden' : ''}`}
+      style={{ left: `${box.x}px`, top: `${top}px`, width: `${box.w}px` }}
+      aria-hidden={hidden || undefined}
+    >
+      {items.map(item => {
+        const domain = item.domain || hostOf(item.url);
+        return (
+          <a
+            key={item.id}
+            className="shortcut"
+            href={item.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            title={item.name}
+          >
+            <GlassSurface
+              width={52}
+              height={52}
+              borderRadius={radius}
+              distortionScale={-180}
+              displace={0.5}
+              backgroundOpacity={0.1}
+              className="shortcut__glass"
+            >
+              <span className="shortcut__icon">
+                <span className="shortcut__letter" aria-hidden="true">
+                  {item.name[0].toUpperCase()}
+                </span>
+                <img
+                  src={`https://www.google.com/s2/favicons?domain=${domain}&sz=64`}
+                  alt=""
+                  width="26"
+                  height="26"
+                  onError={event => {
+                    event.currentTarget.style.display = 'none';
+                  }}
+                />
+              </span>
+            </GlassSurface>
+            <span className="shortcut__name">{item.name}</span>
+          </a>
+        );
+      })}
+    </div>
   );
 }
 
 /* ------------------------------------------------------------- version -- */
 
-const APP_VERSION = 'v2.0.1';
+const APP_VERSION = 'v2.1.1';
 const RELEASES_URL = 'https://github.com/Akash7037/Glass-Widget-/releases';
 const LATEST_RELEASE_URL = 'https://api.github.com/repos/Akash7037/Glass-Widget-/releases/latest';
 const VERSION_KEY = 'glass.version-check';
@@ -245,9 +604,225 @@ function VersionBadge() {
   );
 }
 
+/* ------------------------------------------------------------ settings -- */
+
+function SettingsPanel({ settings, onChange, onClose, warning }) {
+  const [notice, setNotice] = useState('');
+  const [name, setName] = useState('');
+  const [url, setUrl] = useState('');
+  const [urlNotice, setUrlNotice] = useState('');
+  const fontInput = useRef(null);
+  const bgInput = useRef(null);
+  const active = resolveShortcuts(settings);
+
+  const apply = patch => {
+    setNotice('');
+    onChange(patch);
+  };
+
+  const addShortcut = id => apply({ shortcuts: [...settings.shortcuts, id] });
+
+  const removeShortcut = id =>
+    apply({
+      shortcuts: settings.shortcuts.filter(item => item !== id),
+      custom: settings.custom.filter(item => item.id !== id)
+    });
+
+  const addCustom = event => {
+    event.preventDefault();
+    const label = name.trim();
+    const link = normalizeUrl(url);
+    if (!label) {
+      setUrlNotice('Type a name for the shortcut.');
+      return;
+    }
+    if (!link) {
+      setUrlNotice('Type a web address, like youtube.com.');
+      return;
+    }
+    const id = `custom-${Date.now().toString(36)}`;
+    setUrlNotice('');
+    setName('');
+    setUrl('');
+    apply({
+      shortcuts: [...settings.shortcuts, id],
+      custom: [...settings.custom, { id, name: label, url: link }]
+    });
+  };
+
+  const availablePresets = SHORTCUTS.filter(shortcut => !settings.shortcuts.includes(shortcut.id));
+
+  const pickFont = async event => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    if (file.size > 4 * 1024 * 1024) {
+      setNotice('Font is larger than 4 MB.');
+      return;
+    }
+    try {
+      const data = await readFile(file);
+      apply({ font: data, fontName: file.name.replace(/\.[^.]+$/, '') });
+    } catch {
+      setNotice('Could not read this font file.');
+    }
+  };
+
+  const pickBackground = async event => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    try {
+      const data = await imageToDataUrl(file);
+      apply({ background: data });
+    } catch {
+      setNotice('Could not read this image file.');
+    }
+  };
+
+  return (
+    <div className="settings" role="dialog" aria-label="Widget settings">
+      <div className="settings__head">
+        <span>Settings</span>
+        <button className="settings__close" type="button" onClick={onClose} aria-label="Close settings">
+          ×
+        </button>
+      </div>
+
+      <section className="settings__group">
+        <h2>Shape</h2>
+        <div className="settings__shapes">
+          {SHAPES.map(shape => (
+            <button
+              key={shape.id}
+              className={`settings__shape${settings.shape === shape.id ? ' on' : ''}`}
+              type="button"
+              aria-pressed={settings.shape === shape.id}
+              onClick={() => apply({ shape: shape.id })}
+            >
+              <span className={`settings__swatch settings__swatch--${shape.id}`} aria-hidden="true" />
+              {shape.label}
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <section className="settings__group">
+        <h2>Font</h2>
+        <p className="settings__value">{settings.font ? settings.fontName : 'Default font'}</p>
+        <div className="settings__buttons">
+          <button className="settings__btn" type="button" onClick={() => fontInput.current?.click()}>
+            Import font
+          </button>
+          {settings.font && (
+            <button className="settings__btn" type="button" onClick={() => apply({ font: null, fontName: '' })}>
+              Default
+            </button>
+          )}
+        </div>
+        <input
+          ref={fontInput}
+          className="settings__file"
+          type="file"
+          accept=".ttf,.otf,.woff,.woff2,font/*"
+          onChange={pickFont}
+        />
+      </section>
+
+      <section className="settings__group">
+        <h2>Shortcuts</h2>
+        {active.length > 0 ? (
+          <div className="settings__shortcuts">
+            {active.map(item => (
+              <span key={item.id} className="settings__shortcut on">
+                {item.name}
+                <button
+                  className="settings__shortcut-x"
+                  type="button"
+                  aria-label={`Remove ${item.name} shortcut`}
+                  title={`Remove ${item.name}`}
+                  onClick={() => removeShortcut(item.id)}
+                >
+                  ×
+                </button>
+              </span>
+            ))}
+          </div>
+        ) : (
+          <p className="settings__value">No shortcuts</p>
+        )}
+        {availablePresets.length > 0 && (
+          <div className="settings__presets">
+            {availablePresets.map(shortcut => (
+              <button
+                key={shortcut.id}
+                className="settings__preset"
+                type="button"
+                onClick={() => addShortcut(shortcut.id)}
+                aria-label={`Add ${shortcut.name} shortcut`}
+              >
+                + {shortcut.name}
+              </button>
+            ))}
+          </div>
+        )}
+        <form className="settings__add" onSubmit={addCustom}>
+          <input
+            className="settings__input"
+            type="text"
+            value={name}
+            onChange={event => {
+              setName(event.target.value);
+              setUrlNotice('');
+            }}
+            placeholder="Name"
+            aria-label="Shortcut name"
+            maxLength={24}
+          />
+          <input
+            className="settings__input"
+            type="text"
+            value={url}
+            onChange={event => {
+              setUrl(event.target.value);
+              setUrlNotice('');
+            }}
+            placeholder="youtube.com"
+            aria-label="Shortcut web address"
+            spellCheck="false"
+          />
+          <button className="settings__btn" type="submit">
+            Add shortcut
+          </button>
+        </form>
+        {urlNotice && <p className="settings__notice">{urlNotice}</p>}
+      </section>
+
+      <section className="settings__group">
+        <h2>Background</h2>
+        <p className="settings__value">{settings.background ? 'Custom image' : 'Default sky'}</p>
+        <div className="settings__buttons">
+          <button className="settings__btn" type="button" onClick={() => bgInput.current?.click()}>
+            Choose image
+          </button>
+          {settings.background && (
+            <button className="settings__btn" type="button" onClick={() => apply({ background: null })}>
+              Default
+            </button>
+          )}
+        </div>
+        <input ref={bgInput} className="settings__file" type="file" accept="image/*" onChange={pickBackground} />
+      </section>
+
+      {notice && <p className="settings__notice">{notice}</p>}
+      {warning && <p className="settings__notice">The change is active, but the browser storage is full. It will reset on reload.</p>}
+    </div>
+  );
+}
+
 /* -------------------------------------------------------------- widget --- */
 
-function GlassWidget({ label, box, setBox, editing, toggleEditing, children }) {
+function GlassWidget({ label, box, setBox, editing, toggleEditing, shape, extraH = 0, children }) {
   const [mode, setMode] = useState(null); // 'drag' | 'resize' | null
   const origin = useRef(null);
 
@@ -334,7 +909,9 @@ function GlassWidget({ label, box, setBox, editing, toggleEditing, children }) {
     }
   };
 
-  const radius = Math.min(38, Math.round(box.h / 2));
+  /* extraH lets a widget grow for its open list without changing its saved box. */
+  const shownH = box.h + extraH;
+  const radius = radiusFor(shape, { w: box.w, h: shownH });
 
   return (
     <div
@@ -350,12 +927,12 @@ function GlassWidget({ label, box, setBox, editing, toggleEditing, children }) {
         left: `${box.x}px`,
         top: `${box.y}px`,
         width: `${box.w}px`,
-        height: `${box.h}px`,
+        height: `${shownH}px`,
         borderRadius: `${radius}px`,
         '--widget-h': `${box.h}px`
       }}
       onPointerDown={event => {
-        if (event.target.closest('.resize-handle, button, a')) return;
+        if (event.target.closest('.resize-handle, button, a, .suggest')) return;
         begin(event, 'drag');
       }}
       onKeyDown={onKeyDown}
@@ -403,6 +980,46 @@ function App() {
   const [boxes, setBoxes] = useState(loadBoxes);
   /* One pencil arms every widget: grips appear on all of them at once. */
   const [editing, setEditing] = useState(false);
+  const [settings, setSettings] = useState(loadSettings);
+  const [panelOpen, setPanelOpen] = useState(false);
+  const [saveWarning, setSaveWarning] = useState(false);
+  /* Height of the open suggestion list; the search glass grows by this much. */
+  const [listH, setListH] = useState(0);
+
+  const updateSettings = patch =>
+    setSettings(current => {
+      const next = { ...current, ...patch };
+      try {
+        localStorage.setItem(SETTINGS_KEY, JSON.stringify(next));
+        setSaveWarning(false);
+      } catch {
+        setSaveWarning(true);
+      }
+      return next;
+    });
+
+  /* Load the imported font into the page when it changes. */
+  useEffect(() => {
+    if (!settings.font) return undefined;
+    let alive = true;
+    const face = new FontFace('GlassWidgetFont', `url("${settings.font}")`);
+    face
+      .load()
+      .then(loaded => {
+        if (alive) document.fonts.add(loaded);
+      })
+      .catch(() => {
+        /* keep the default font if the file is not a valid font */
+      });
+    return () => {
+      alive = false;
+      try {
+        document.fonts.delete(face);
+      } catch {
+        /* face was never added */
+      }
+    };
+  }, [settings.font]);
 
   /* Persist every change; clamp everything when the window changes shape. */
   const commit = next => {
@@ -426,7 +1043,10 @@ function App() {
 
   useEffect(() => {
     const onKey = event => {
-      if (event.key === 'Escape') setEditing(false);
+      if (event.key === 'Escape') {
+        setEditing(false);
+        setPanelOpen(false);
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -446,14 +1066,20 @@ function App() {
     });
   const toggleEditing = () => setEditing(current => !current);
 
+  const stageStyle = {
+    '--widget-font': settings.font ? `"GlassWidgetFont", ${FONT_STACK}` : FONT_STACK,
+    '--stage-bg': `url("${settings.background || DEFAULT_BACKGROUND}")`
+  };
+
   return (
-    <div className="stage">
+    <div className="stage" style={stageStyle}>
       <GlassWidget
         label="Clock"
         box={boxes.clock}
         setBox={setBox('clock')}
         editing={editing}
         toggleEditing={toggleEditing}
+        shape={settings.shape}
       >
         <Clock />
       </GlassWidget>
@@ -464,11 +1090,38 @@ function App() {
         setBox={setBox('search')}
         editing={editing}
         toggleEditing={toggleEditing}
+        shape={settings.shape}
+        extraH={listH}
       >
-        <SearchBox />
+        <SearchBox box={boxes.search} onListHeight={setListH} />
       </GlassWidget>
 
+      <Shortcuts box={boxes.search} items={resolveShortcuts(settings)} shape={settings.shape} hidden={listH > 0} />
+
       <VersionBadge />
+
+      <button
+        className={`gear${panelOpen ? ' on' : ''}`}
+        type="button"
+        aria-expanded={panelOpen}
+        aria-label={panelOpen ? 'Close settings' : 'Open settings'}
+        title="Settings"
+        onClick={() => setPanelOpen(open => !open)}
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="3" />
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+        </svg>
+      </button>
+
+      {panelOpen && (
+        <SettingsPanel
+          settings={settings}
+          onChange={updateSettings}
+          onClose={() => setPanelOpen(false)}
+          warning={saveWarning}
+        />
+      )}
     </div>
   );
 }

@@ -27,7 +27,10 @@ body {
   content: "";
   position: absolute;
   inset: 0;
-  background-image: url("https://images.unsplash.com/photo-1517685352821-92cf88aee5a5?auto=format&fit=crop&w=2000&q=80");
+  background-image: var(
+    --stage-bg,
+    url("https://images.unsplash.com/photo-1517685352821-92cf88aee5a5?auto=format&fit=crop&w=2000&q=80")
+  );
   background-size: cover;
   background-position: center;
 }
@@ -38,6 +41,10 @@ body {
   position: absolute;
   top: 0;
   left: 0;
+  font-family: var(
+    --widget-font,
+    -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI Variable Display", "Segoe UI", Inter, Roboto, sans-serif
+  );
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
@@ -202,6 +209,216 @@ body {
   border-style: dashed;
 }
 
+/* ------------------------------------------------------------ settings -- */
+
+.gear {
+  position: fixed;
+  right: 14px;
+  bottom: 12px;
+  z-index: 32;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  appearance: none;
+  -webkit-appearance: none;
+  color: rgba(255, 255, 255, 0.85);
+  background: rgba(8, 14, 28, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 50%;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.gear:hover {
+  color: #fff;
+  background: rgba(8, 14, 28, 0.62);
+  border-color: rgba(255, 255, 255, 0.32);
+}
+
+.gear.on {
+  color: #7dd3fc;
+  border-color: rgba(125, 211, 252, 0.6);
+}
+
+.gear:focus-visible {
+  outline: 2px solid rgba(255, 255, 255, 0.7);
+  outline-offset: 2px;
+}
+
+.gear svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 1px 3px rgba(4, 12, 26, 0.65));
+}
+
+.settings {
+  position: fixed;
+  right: 14px;
+  bottom: 58px;
+  z-index: 32;
+  width: 268px;
+  max-height: calc(100vh - 80px);
+  overflow-y: auto;
+  padding: 12px 14px 14px;
+  color: #fff;
+  font-size: 12px;
+  background: rgba(10, 16, 30, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 16px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
+}
+
+.settings__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+  font-size: 13px;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+}
+
+.settings__close {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  color: rgba(255, 255, 255, 0.75);
+  font-size: 16px;
+  line-height: 1;
+  background: transparent;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.settings__close:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.settings__group {
+  padding: 10px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.settings__group h2 {
+  margin: 0 0 7px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.6);
+}
+
+.settings__shapes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.settings__shape {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 9px;
+  color: inherit;
+  font: inherit;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 10px;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.settings__shape:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.settings__shape.on {
+  background: rgba(125, 211, 252, 0.16);
+  border-color: rgba(125, 211, 252, 0.65);
+}
+
+.settings__swatch {
+  flex: none;
+  width: 22px;
+  height: 14px;
+  background: rgba(255, 255, 255, 0.8);
+}
+
+.settings__swatch--pill {
+  border-radius: 999px;
+}
+
+.settings__swatch--rounded {
+  border-radius: 5px;
+}
+
+.settings__swatch--square {
+  border-radius: 1px;
+}
+
+.settings__swatch--circle {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+}
+
+.settings__value {
+  margin: 0 0 8px;
+  overflow: hidden;
+  color: rgba(255, 255, 255, 0.85);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.settings__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.settings__btn {
+  padding: 6px 11px;
+  color: inherit;
+  font: inherit;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.settings__btn:hover {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.settings__btn:focus-visible,
+.settings__shape:focus-visible,
+.settings__close:focus-visible {
+  outline: 2px solid rgba(255, 255, 255, 0.7);
+  outline-offset: 2px;
+}
+
+.settings__file {
+  display: none;
+}
+
+.settings__notice {
+  margin: 8px 0 0;
+  color: #ffd7a3;
+  line-height: 1.4;
+}
+
 .clock {
   display: flex;
   flex-direction: column;
@@ -210,8 +427,7 @@ body {
   gap: clamp(1px, calc(var(--widget-h) * 0.03), 6px);
   width: 100%;
   color: #fff;
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI Variable Display",
-    "Segoe UI", Inter, Roboto, sans-serif;
+  font-family: inherit;
   text-shadow: 0 1px 10px rgba(4, 12, 26, 0.55);
 }
 
@@ -247,17 +463,31 @@ body {
 
 /* -------------------------------------------------------------- search --- */
 
+/* The search glass holds the input row on top and the list below it. */
+.glass-surface__content:has(> .search) {
+  padding: 0;
+}
+
 .search {
   cursor: auto;
   display: flex;
-  align-items: center;
-  gap: calc(var(--widget-h) * 0.16);
+  flex-direction: column;
   width: 100%;
   height: 100%;
-  padding: 0 calc(var(--widget-h) * 0.3);
   user-select: text;
   -webkit-user-select: text;
   touch-action: auto;
+}
+
+.search__row {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: calc(var(--widget-h) * 0.16);
+  box-sizing: border-box;
+  width: 100%;
+  height: var(--widget-h);
+  padding: 0 calc(var(--widget-h) * 0.3);
 }
 
 .search__icon,
@@ -324,4 +554,278 @@ body {
   outline: 2px solid rgba(255, 255, 255, 0.8);
   outline-offset: 2px;
   border-radius: 50%;
+}
+
+/* ------------------------------------------------------ search suggestions - */
+
+/* The list lives inside the search glass: no panel of its own. */
+.suggest {
+  flex: none;
+  box-sizing: border-box;
+  width: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 6px 6px;
+  color: #fff;
+  font-family: var(
+    --widget-font,
+    -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI Variable Display", "Segoe UI", Inter, Roboto, sans-serif
+  );
+  text-shadow: 0 1px 8px rgba(4, 12, 26, 0.55);
+  touch-action: auto;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.suggest__label {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: 24px;
+  padding: 0 10px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.6);
+}
+
+.suggest__item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  box-sizing: border-box;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 10px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.suggest__item:hover,
+.suggest__item.on {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.suggest__icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.7);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.suggest__text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.suggest__remove {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 14px;
+  line-height: 1;
+  background: transparent;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.suggest__remove:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.14);
+}
+
+/* ----------------------------------------------------------- shortcuts --- */
+
+.shortcuts {
+  position: absolute;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px 16px;
+  transition: opacity 0.16s ease, transform 0.16s ease;
+}
+
+/* Step aside while the search list is open under the bar. */
+.shortcuts--hidden {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-6px);
+}
+
+.shortcut {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  width: 64px;
+  color: #fff;
+  font-family: var(
+    --widget-font,
+    -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI Variable Display", "Segoe UI", Inter, Roboto, sans-serif
+  );
+  font-size: 11px;
+  font-weight: 500;
+  text-align: center;
+  text-decoration: none;
+  text-shadow: 0 1px 6px rgba(4, 12, 26, 0.7);
+}
+
+/* The tile itself is the same GlassSurface as the search bar. */
+.shortcut__glass {
+  flex: none;
+  transition: transform 0.16s ease;
+}
+
+.shortcut:hover .shortcut__glass {
+  transform: translateY(-2px);
+}
+
+.shortcut:focus-visible {
+  outline: none;
+}
+
+.shortcut:focus-visible .shortcut__glass {
+  outline: 2px solid rgba(255, 255, 255, 0.8);
+  outline-offset: 3px;
+}
+
+.shortcut__icon {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+}
+
+.shortcut__letter {
+  position: absolute;
+  font-size: 18px;
+  font-weight: 650;
+  color: rgba(255, 255, 255, 0.9);
+  text-shadow: 0 1px 4px rgba(4, 12, 26, 0.6);
+}
+
+.shortcut__icon img {
+  position: relative;
+  z-index: 1;
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+}
+
+.shortcut__name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Shortcut editor in the settings panel. */
+
+.settings__shortcuts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.settings__shortcut {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 4px 4px 10px;
+  color: #fff;
+  background: rgba(125, 211, 252, 0.2);
+  border: 1px solid rgba(125, 211, 252, 0.7);
+  border-radius: 999px;
+}
+
+.settings__shortcut-x {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  color: rgba(255, 255, 255, 0.75);
+  font-size: 14px;
+  line-height: 1;
+  background: transparent;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.settings__shortcut-x:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.settings__presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.settings__preset {
+  padding: 4px 9px;
+  color: rgba(255, 255, 255, 0.8);
+  font: inherit;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px dashed rgba(255, 255, 255, 0.22);
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.settings__preset:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.4);
+}
+
+.settings__add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.settings__input {
+  flex: 1 1 100%;
+  box-sizing: border-box;
+  padding: 6px 10px;
+  color: #fff;
+  font: inherit;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 10px;
+  outline: none;
+}
+
+.settings__input::placeholder {
+  color: rgba(255, 255, 255, 0.45);
+}
+
+.settings__input:focus {
+  border-color: rgba(125, 211, 252, 0.7);
+}
+
+.settings__shortcut-x:focus-visible,
+.settings__preset:focus-visible {
+  outline: 2px solid rgba(255, 255, 255, 0.7);
+  outline-offset: 2px;
 }
