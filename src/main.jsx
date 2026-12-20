@@ -522,7 +522,7 @@ function Shortcuts({ box, items, shape, hidden }) {
 
 /* ------------------------------------------------------------- version -- */
 
-const APP_VERSION = 'v2.1.1';
+const APP_VERSION = 'v2.1.2';
 const RELEASES_URL = 'https://github.com/Akash7037/Glass-Widget-/releases';
 const LATEST_RELEASE_URL = 'https://api.github.com/repos/Akash7037/Glass-Widget-/releases/latest';
 const VERSION_KEY = 'glass.version-check';

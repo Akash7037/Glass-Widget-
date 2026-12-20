@@ -1,6 +1,6 @@
 # Liquid Glass Widget
 
-**Version: v2.1.1**
+**Version: v2.1.2**
 
 Two widgets made of real glass on a sky: a clock and a web-search bar, plus
 a row of glass shortcut tiles under the search bar. Drag the widgets anywhere,
@@ -45,7 +45,7 @@ Then open `index.html` — or load the folder as an unpacked extension
   stays under 4px counts as a click, so the caret still lands). Widgets are
   clamped to the window; arrow keys nudge the focused widget, shift+arrows
   resize it when a grip has focus.
-- **Version badge (bottom-left)** — shows `v2.1.1` and checks
+- **Version badge (bottom-left)** — shows `v2.1.2` and checks
   [GitHub Releases](https://github.com/Akash7037/Glass-Widget-/releases)
   (cached for a day; click to re-check). When a newer release exists the badge
   turns into a link to it.
