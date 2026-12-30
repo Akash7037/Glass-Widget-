@@ -1,9 +1,13 @@
 {
   "manifest_version": 3,
   "name": "Liquid Glass Clock",
-  "version": "2.1.2",
-  "description": "Liquid glass clock and search widgets on React Bits' GlassSurface.",
-  "host_permissions": ["https://suggestqueries.google.com/*"],
+  "version": "2.2.0",
+  "description": "Liquid glass clock, search, shortcuts and focus widgets on React Bits' GlassSurface.",
+  "permissions": ["declarativeNetRequest", "alarms"],
+  "host_permissions": ["<all_urls>"],
+  "background": {
+    "service_worker": "dist/background.js"
+  },
   "chrome_url_overrides": {
     "newtab": "index.html"
   }

@@ -1,9 +1,10 @@
 import { build, context } from 'esbuild';
 
 const options = {
-  entryPoints: ['src/main.jsx'],
+  entryPoints: { app: 'src/main.jsx', background: 'src/background.js' },
   bundle: true,
-  outfile: 'dist/app.js',
+  outdir: 'dist',
+  format: 'iife',
   loader: { '.jsx': 'jsx' },
   jsx: 'automatic',
   define: { 'process.env.NODE_ENV': '"production"' },
